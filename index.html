@@ -1,0 +1,129 @@
+<<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🌳 Forest Guardian – Count & Grow</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>🌲 Forest Guardian – Count & Grow 🌱</h1>
+  <p>Help the forest grow! Add trees by entering a number and watch your forest come alive.</p>
+
+  <div class="game-container">
+    <!-- Forest background -->
+    <div id="forest-area">
+      <img id="background" src="images/Deforestation.jpg" alt="empty forest">
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <label for="treeCount">How many trees do you want to plant?</label>
+      <input type="number" id="treeCount" min="1" max="10" value="1">
+      <button id="plantBtn">🌱 Plant Trees</button>
+      <button id="resetBtn">🔄 Reset Area</button>
+    </div>
+
+    <!-- Scoreboard -->
+    <div class="scoreboard">
+      <p id="score">Total Trees: 0</p>
+      <p id="rabbits">Rabbits: 0</p>
+    </div>
+  </div>
+
+  <!-- Sounds -->
+  <audio id="plantSound" src="audio/plant.mp3" preload="auto"></audio>
+  <audio id="successSound" src="audio/success.mp3" preload="auto"></audio>
+
+  <!-- Script -->
+  <script>
+    const API = "http://localhost:5000"; // change to your Render URL after deploy
+
+    const plantBtn = document.getElementById("plantBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const treeCountInput = document.getElementById("treeCount");
+    const forestArea = document.getElementById("forest-area");
+    const scoreDisplay = document.getElementById("score");
+    const rabbitsDisplay = document.getElementById("rabbits");
+
+    const plantSound = document.getElementById("plantSound");
+    const successSound = document.getElementById("successSound");
+
+    // Load initial state
+    window.addEventListener("DOMContentLoaded", async () => {
+      const res = await fetch(`${API}/count`);
+      const data = await res.json();
+      scoreDisplay.textContent = `Total Trees: ${data.trees}`;
+      rabbitsDisplay.textContent = `Rabbits: ${data.rabbits}`;
+    });
+
+    // Plant trees
+    plantBtn.addEventListener("click", async () => {
+      let count = parseInt(treeCountInput.value);
+      if (isNaN(count) || count < 1) count = 1;
+
+      const res = await fetch(`${API}/plant_tree`, {
+        method: "POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({count})
+      });
+      const data = await res.json();
+
+      scoreDisplay.textContent = `Total Trees: ${data.trees}`;
+      rabbitsDisplay.textContent = `Rabbits: ${data.rabbits}`;
+
+      // Render trees visually
+      for (let i = 0; i < count; i++) {
+        plantTree();
+      }
+
+      plantSound.play();
+
+      // Milestones → add rabbits
+      if (data.newlyReached.length > 0) {
+        successSound.play();
+        alert(`🎉 Milestone reached! Rabbits added: ${data.newlyReached.length}`);
+        data.newlyReached.forEach(() => {
+          const rabbit = document.createElement("img");
+          rabbit.src = "images/Rabbit.jpg";
+          rabbit.classList.add("rabbit");
+          forestArea.appendChild(rabbit);
+        });
+      }
+
+      // Final restoration check
+      if (data.trees >= 20) {
+        const bg = document.getElementById("background");
+        if (bg) bg.src = "images/Forest.jpg";
+        successSound.play();
+        alert("🎉 Great job! You've restored the forest! 🌳🌳🌳");
+      }
+    });
+
+    // Reset area
+    resetBtn.addEventListener("click", async () => {
+      const res = await fetch(`${API}/reset_area`, { method: "POST" });
+      const data = await res.json();
+      scoreDisplay.textContent = `Total Trees: ${data.trees}`;
+      rabbitsDisplay.textContent = `Rabbits: ${data.rabbits}`;
+      forestArea.innerHTML = '<img id="background" src="images/Deforestation.jpg" alt="empty forest">';
+    });
+
+    function plantTree() {
+      const tree = document.createElement("img");
+      tree.src = "images/Tree.jpg";
+      tree.classList.add("tree");
+
+      const forestWidth = forestArea.clientWidth - 60;
+      const forestHeight = forestArea.clientHeight - 60;
+      const x = Math.random() * forestWidth;
+      const y = Math.random() * forestHeight;
+
+      tree.style.left = `${x}px`;
+      tree.style.top = `${y}px`;
+
+      forestArea.appendChild(tree);
+    }
+  </script>
+</body>
+</html>
